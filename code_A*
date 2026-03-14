@@ -1,0 +1,119 @@
+import heapq
+import math
+from typing import List, Tuple, Optional
+class Node:
+    def __init__(self, x: int, y: int, g: float = 0, h: float = 0, parent: Optional['Node'] = None):
+        self.x = x
+        self.y = y
+        self.g = g          
+        self.h = h         
+        self.parent = parent  
+    def f(self) -> float:
+        return self.g + self.h
+    def __lt__(self, other):
+        return self.f() < other.f()
+    def __eq__(self, other):
+        return self.x == other.x and self.y == other.y
+    def __hash__(self):
+        return hash((self.x, self.y))
+class AStar:
+    def __init__(self, grid: List[List[int]], start: Tuple[int, int], goal: Tuple[int, int],
+                 heuristic: str = 'manhattan', movement: str = '4dir'):
+        self.grid = grid
+        self.start = Node(start[0], start[1])
+        self.goal = Node(goal[0], goal[1])
+        self.heuristic_type = heuristic
+        self.movement = movement
+
+        if movement == '4dir':
+            self.neighbors = [(1,0), (-1,0), (0,1), (0,-1)]
+        elif movement == '8dir':
+            self.neighbors = [(1,0), (-1,0), (0,1), (0,-1),
+                              (1,1), (1,-1), (-1,1), (-1,-1)]
+        else:
+            raise ValueError
+
+    def heuristic(self, node: Node) -> float:
+        dx = abs(node.x - self.goal.x)
+        dy = abs(node.y - self.goal.y)
+
+        if self.heuristic_type == 'manhattan':
+            return dx + dy
+        elif self.heuristic_type == 'euclidean':
+            return math.hypot(dx, dy)
+        elif self.heuristic_type == 'chebyshev':
+            return max(dx, dy)
+        else:
+            raise ValueError
+
+    def is_valid(self, x: int, y: int) -> bool:
+        if x < 0 or x >= len(self.grid) or y < 0 or y >= len(self.grid[0]):
+            return False
+        return self.grid[x][y] == 0
+
+    def search(self) -> Optional[List[Tuple[int, int]]]:
+        self.start.h = self.heuristic(self.start)
+        open_set = []
+        closed_set = set()
+        heapq.heappush(open_set, self.start)
+        best_g = { (self.start.x, self.start.y): 0 }
+        while open_set:
+            current = heapq.heappop(open_set)
+            if current == self.goal:
+                return self.reconstruct_path(current)
+            closed_set.add(current)
+            for dx, dy in self.neighbors:
+                nx, ny = current.x + dx, current.y + dy
+                if not self.is_valid(nx, ny):
+                    continue
+                neighbor = Node(nx, ny)
+                if neighbor in closed_set:
+                    continue
+                step_cost = math.hypot(dx, dy) if self.movement == '8dir' else 1.0
+                tentative_g = current.g + step_cost
+                if (nx, ny) not in best_g or tentative_g < best_g[(nx, ny)]:
+                    best_g[(nx, ny)] = tentative_g
+                    neighbor.g = tentative_g
+                    neighbor.h = self.heuristic(neighbor)
+                    neighbor.parent = current
+                    heapq.heappush(open_set, neighbor)
+        return None
+    def reconstruct_path(self, node: Node) -> List[Tuple[int, int]]:
+        path = []
+        while node:
+            path.append((node.x, node.y))
+            node = node.parent
+        return path[::-1]
+#案例输入
+if __name__ == "__main__":
+    grid = [
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    ]
+    start = (0, 0)
+    goal = (9, 9)
+    print("曼哈顿启发式")
+    astar = AStar(grid, start, goal, heuristic='manhattan', movement='4dir')
+    path = astar.search()
+    if path:
+        print("路径长度:", len(path))
+        print("路径点:", path)
+    else:
+        print("未找到路径")
+
+    print("欧几里得启发式")
+    astar = AStar(grid, start, goal, heuristic='euclidean', movement='8dir')
+    path = astar.search()
+    if path:
+        print("路径长度:", len(path))
+        print("路径点:", path)
+    else:
+        print("未找到路径")
